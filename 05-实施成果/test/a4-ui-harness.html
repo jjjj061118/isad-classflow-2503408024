@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A4 界面实测夹具（占位符数据 / 本地 mock）</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap"><h1>A4 答题统计增强 · 实测夹具</h1>
+<p>本页仅用于本地复核，昵称均为占位符；ClassFlowCloud 为本地 mock，不触碰线上生产数据。</p></div>
+<script src="../classflow.js"></script>
+<script>
+/* 本地 mock 云端数据层：完全不发起网络请求，不写入线上三表（考题 1.2 第 3 条） */
+(function(){
+  var QA = [
+    {id:12, room:"ISAD", stem:"需求分析阶段的核心产出是什么？",
+     options:JSON.stringify(["需求规格说明书","项目计划","测试报告","用户手册"]), answer_index:0, published:true},
+    {id:13, room:"ISAD", stem:"五选项随堂题",
+     options:JSON.stringify(["A项","B项","C项","D项","E项"]), answer_index:4, published:true},
+    {id:99, room:"ISAD", stem:"无人作答且已撤回",
+     options:JSON.stringify(["甲","乙","丙","丁"]), answer_index:1, published:false}
+  ];
+  var ANSWERS = {
+    12: [
+      {id:1,question_id:12,display_name:"同学A",choice:0},
+      {id:2,question_id:12,display_name:"同学B",choice:0},
+      {id:3,question_id:12,display_name:"同学C",choice:1},
+      {id:4,question_id:12,display_name:"同学D",choice:2},
+      {id:5,question_id:12,display_name:"同学A",choice:3}
+    ],
+    13: [
+      {id:6,question_id:13,display_name:"同学A",choice:4},
+      {id:7,question_id:13,display_name:"同学B",choice:2},
+      {id:8,question_id:13,display_name:"同学C",choice:4}
+    ],
+    99: []
+  };
+  /* 只旁路采集 CSV Blob 内容供自动化断言，保留原生 URL.createObjectURL，保证浏览器真实下载文件 */
+  var nativeCreateObjectURL = URL.createObjectURL.bind(URL);
+  var lastBlobText = "";
+  URL.createObjectURL = function(blob){
+    if(blob && blob.type && blob.type.indexOf("text/csv") === 0 && blob.arrayBuffer){
+      blob.arrayBuffer().then(function(buf){
+        var bytes = new Uint8Array(buf);
+        window.__a4Bom = (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF);
+        lastBlobText = new TextDecoder("utf-8").decode(bytes);
+      });
+    }
+    return nativeCreateObjectURL(blob);
+  };
+  window.__a4Blob = function(){ return lastBlobText; };
+  window.__a4Bom = false;
+  window.ClassFlowCloud = {
+    config: {defaultRoom:"ISAD", pollMs:2000},
+    getIdentity: function(){ return {role:"teacher", room:"ISAD", nickname:"教师A"}; },
+    clearIdentity: function(){},
+    ready: function(){ return Promise.resolve(true); },
+    fetchDanmaku: function(){ return Promise.resolve([]); },
+    fetchQuestions: function(sinceId, includeAnswer){
+      return Promise.resolve(QA.filter(function(q){ return q.id > sinceId; }).map(function(q){
+        var o = {id:q.id, room:q.room, stem:q.stem, options:q.options, published:q.published};
+        if(includeAnswer === true) o.answer_index = q.answer_index;
+        return o;
+      }));
+    },
+    fetchAnswers: function(qid){ return Promise.resolve((ANSWERS[qid] || []).slice()); }
+  };
+})();
+
+document.addEventListener("DOMContentLoaded", function(){
+  var out = document.createElement("pre");
+  out.id = "a4-result";
+  document.body.appendChild(out);
+  function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  setTimeout(async function(){
+    var log = [];
+    document.getElementById("cfToggle").click();
+    document.querySelector('#cfDock [data-cf="live"]').click();
+    await wait(80);
+    log.push("TEACHER_Q_COUNT=" + document.querySelectorAll("[data-stats]").length);
+
+    /* 场景 1：4 选项 + 正确率 + CSV 导出 */
+    document.querySelector('[data-stats="12"]').click();
+    await wait(80);
+    var body = document.querySelector(".cf-modal-body");
+    var txt = body.textContent;
+    log.push("Q12_TABLE_ROWS=" + body.querySelectorAll("tbody tr").length);
+    log.push("Q12_HAS_RATE=" + (txt.indexOf("正确率40.0%") > -1 ? "40.0%" : "NONE"));
+    log.push("Q12_HAS_KEY=" + (txt.indexOf("标准答案：A") > -1 ? "A" : "NONE"));
+    log.push("Q12_HAS_DUP=" + (txt.indexOf("重复作答提示") > -1 ? "YES" : "NO"));
+    document.querySelector('[data-cf-modal="exportStats"]').click();
+    await wait(80);
+    var csv = window.__a4Blob();
+    log.push("CSV_HEAD=" + csv.replace(/^\ufeff/, "").split("\r\n")[0]);
+    log.push("CSV_FIRST=" + csv.replace(/^\ufeff/, "").split("\r\n")[1]);
+    log.push("CSV_BOM=" + (window.__a4Bom ? "YES" : "NO"));
+    log.push("TOAST=" + (document.getElementById("cfToast") ? document.getElementById("cfToast").textContent : "NONE"));
+
+    /* 场景 2：5 选项动态桶数 */
+    document.querySelector('[data-cf-modal="liveBack"]').click();
+    await wait(80);
+    document.querySelector('[data-stats="13"]').click();
+    await wait(80);
+    body = document.querySelector(".cf-modal-body");
+    log.push("Q13_TABLE_ROWS=" + body.querySelectorAll("tbody tr").length);
+    log.push("Q13_HAS_RATE=" + (body.textContent.indexOf("正确率66.7%") > -1 ? "66.7%" : "NONE"));
+    log.push("Q13_UNDEFINED=" + (body.textContent.indexOf("undefined") > -1 ? "YES" : "NO"));
+
+    /* 场景 3：无作答空状态 + 已撤回标注 */
+    document.querySelector('[data-cf-modal="liveBack"]').click();
+    await wait(80);
+    document.querySelector('[data-stats="99"]').click();
+    await wait(80);
+    body = document.querySelector(".cf-modal-body");
+    log.push("Q99_EMPTY=" + (body.textContent.indexOf("本题暂无作答") > -1 ? "YES" : "NO"));
+    log.push("Q99_WITHDRAWN=" + (body.textContent.indexOf("题目已撤回") > -1 ? "YES" : "NO"));
+    log.push("Q99_ERROR=" + (body.textContent.indexOf("undefined") > -1 || body.textContent.indexOf("NaN") > -1 ? "YES" : "NO"));
+
+    out.textContent = log.join("\n");
+  }, 50);
+});
+</script>
+</body>
+</html>

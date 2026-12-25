@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A1 界面实测夹具（占位符数据）</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap"><h1>A1 名单导入健壮性 · 实测夹具</h1>
+<p>本页仅用于本地复核，数据均为占位符学号与虚构姓名。</p></div>
+<script src="../classflow.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+  var out = document.createElement("pre");
+  out.id = "a1-result";
+  document.body.appendChild(out);
+  setTimeout(function(){
+    document.getElementById("cfToggle").click();
+    document.querySelector('#cfDock [data-cf="roster"]').click();
+    document.getElementById("cfInput").value = [
+      "序号,学号,姓名,专业",
+      "1,2503408001,张三,信息资源管理",
+      "2,2503408002,李四,",
+      "3,2503408001,王五,档案学",
+      "4,123,赵六,图书馆学",
+      "5,2503408003,钱七,信息资源管理",
+      "6,,,",
+      "7,2503408004- ,孙八,",
+      "8,2503408002,周九,档案学",
+      "9,2503408005,吴十,图书馆学"
+    ].join("\n");
+    document.getElementById("cfParse").click();
+    var summary = document.getElementById("cfPreviewSummary").textContent;
+    var rows = document.querySelectorAll("#cfPreview tbody tr");
+    var tags = [];
+    for(var i=0;i<rows.length;i++) tags.push(rows[i].getAttribute("style") + " | " + rows[i].lastChild.textContent);
+    document.getElementById("cfConfirm").click();
+    var done = document.querySelector(".cf-modal-body .cf-ok b");
+    document.getElementById("a1-result").textContent =
+      "PREVIEW_SUMMARY=" + summary + "\n" +
+      "ROW_COUNT=" + rows.length + "\n" +
+      tags.join("\n") + "\n" +
+      "IMPORT_SUMMARY=" + (done ? done.textContent : "NONE") + "\n" +
+      "ROSTER_JSON=" + (document.querySelector(".cf-json-preview") ? "HAS_JSON_PREVIEW" : "NONE");
+  }, 50);
+});
+</script>
+</body>
+</html>

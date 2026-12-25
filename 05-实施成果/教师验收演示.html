@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClassFlow v1.1 · 教师验收演示（名单导入 + 互动统计）</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* =====================================================================
+   演示页专用样式（仅作用于本页，不修改 style.css 与 classflow.js）
+   配色沿用 v1.0 课程配色：深青 / 主青 / 青绿 / 橙 / 金
+   ===================================================================== */
+:root{
+  --d-dark:#0E2F3A; --d-teal:#0F6E8C; --d-teal2:#1497A8; --d-mint:#3FA796;
+  --d-accent:#F27A4E; --d-gold:#E0A82E; --d-ink:#1B2B32; --d-mute:#5A6B73;
+  --d-line:#DCE8EB; --d-bg:#F4F9FA; --d-ok:#2E8B57; --d-bad:#C0392B;
+  --d-shadow:0 18px 44px rgba(14,47,58,.10);
+  --d-shadow-lg:0 30px 70px rgba(10,40,52,.22);
+}
+html,body{background:#EDF5F7;}
+body{line-height:1.7;}
+body::before,body::after{opacity:.5;}
+.demo-shell{max-width:1440px;margin:0 auto;padding:22px 22px 60px;line-height:1.65;}
+
+/* ---------- Hero ---------- */
+.demo-hero{
+  position:relative;overflow:hidden;border-radius:22px;padding:26px 30px;
+  background:linear-gradient(120deg,#0B2731 0%,#0F6E8C 52%,#1497A8 100%);
+  color:#fff;box-shadow:var(--d-shadow-lg);margin-bottom:20px;
+}
+.demo-hero::after{
+  content:"";position:absolute;right:-90px;top:-120px;width:380px;height:380px;border-radius:50%;
+  background:radial-gradient(circle,rgba(63,167,150,.55),transparent 66%);pointer-events:none;
+}
+.demo-hero::before{
+  content:"";position:absolute;left:-60px;bottom:-150px;width:320px;height:320px;border-radius:50%;
+  background:radial-gradient(circle,rgba(242,122,78,.30),transparent 68%);pointer-events:none;
+}
+.demo-hero-top{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:flex-start;position:relative;z-index:1;}
+.demo-brand{display:flex;align-items:center;gap:14px;}
+.demo-logo{
+  width:56px;height:56px;border-radius:17px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(140deg,rgba(255,255,255,.24),rgba(255,255,255,.06));
+  border:1px solid rgba(255,255,255,.34);font-weight:800;font-size:19px;letter-spacing:.5px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+}
+.demo-hero h1{margin:0;font-size:25px;letter-spacing:.4px;font-weight:800;}
+.demo-hero .demo-lead{margin:6px 0 0;color:rgba(255,255,255,.86);font-size:14px;max-width:760px;}
+.demo-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+.demo-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:12.5px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);color:#fff;
+}
+.demo-chip i{width:7px;height:7px;border-radius:50%;background:#7BE3B8;display:inline-block;}
+.demo-chip.warn i{background:#FFC46B;}
+.demo-hero-actions{display:flex;flex-direction:column;gap:10px;min-width:250px;}
+.demo-hero-btn{
+  border:1px solid rgba(255,255,255,.36);background:rgba(255,255,255,.14);color:#fff;border-radius:12px;
+  padding:10px 16px;font-size:13.5px;font-weight:600;cursor:pointer;text-align:left;
+  transition:transform .18s,background .18s;font-family:inherit;
+}
+.demo-hero-btn:hover{background:rgba(255,255,255,.24);transform:translateY(-2px);}
+.demo-hero-btn small{display:block;font-weight:400;opacity:.82;font-size:11.5px;margin-top:2px;}
+
+/* ---------- 布局 ---------- */
+.demo-layout{display:grid;grid-template-columns:268px minmax(0,1fr);gap:20px;align-items:start;}
+.demo-nav{
+  position:sticky;top:18px;border-radius:20px;padding:16px 14px;color:#EAF6F8;
+  background:linear-gradient(170deg,#0C2A34,#103F4C 58%,#0E5C63);box-shadow:var(--d-shadow-lg);
+  border:1px solid rgba(255,255,255,.08);
+}
+.demo-nav-title{font-size:11.5px;letter-spacing:2px;color:rgba(255,255,255,.55);text-transform:uppercase;padding:2px 10px 10px;}
+.demo-nav button{
+  display:block;width:100%;text-align:left;border:0;cursor:pointer;font-family:inherit;
+  background:transparent;color:#DCEFF2;border-radius:13px;padding:11px 12px;margin-bottom:6px;
+  transition:background .18s,transform .18s;position:relative;
+}
+.demo-nav button:hover{background:rgba(255,255,255,.1);transform:translateX(2px);}
+.demo-nav button.on{background:linear-gradient(120deg,rgba(63,167,150,.34),rgba(20,151,168,.18));box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);}
+.demo-nav button.on::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:#7BE3B8;}
+.demo-nav b{display:block;font-size:14px;color:#fff;font-weight:700;}
+.demo-nav span{display:block;font-size:11.5px;color:rgba(226,244,246,.7);margin-top:2px;}
+.demo-nav-foot{
+  margin-top:12px;padding:11px 12px;border-radius:13px;font-size:11.5px;line-height:1.6;
+  background:rgba(255,255,255,.08);border:1px dashed rgba(255,255,255,.22);color:rgba(226,244,246,.86);
+}
+.demo-nav-foot b{color:#FFD9A0;}
+
+/* ---------- 卡片 ---------- */
+.demo-main{display:flex;flex-direction:column;gap:18px;min-width:0;}
+.demo-card{background:#fff;border:1px solid var(--d-line);border-radius:18px;box-shadow:var(--d-shadow);overflow:hidden;}
+.demo-card-head{
+  display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+  padding:15px 20px;border-bottom:1px solid var(--d-line);
+  background:linear-gradient(120deg,#F7FCFD,#FFFFFF 70%);
+}
+.demo-card-head h2{margin:0;font-size:16px;color:var(--d-dark);display:flex;align-items:center;gap:9px;}
+.demo-card-head h2::before{content:"";width:4px;height:17px;border-radius:3px;background:linear-gradient(180deg,var(--d-teal2),var(--d-mint));}
+.demo-card-head .demo-hint{font-size:12px;color:var(--d-mute);}
+.demo-card-body{padding:18px 20px;}
+.demo-card-body.tight{padding:14px 16px;}
+
+/* ---------- KPI ---------- */
+.demo-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.demo-kpi{
+  position:relative;background:#fff;border:1px solid var(--d-line);border-radius:16px;padding:15px 16px;
+  box-shadow:var(--d-shadow);overflow:hidden;transition:transform .2s,box-shadow .2s;
+}
+.demo-kpi:hover{transform:translateY(-3px);box-shadow:0 22px 46px rgba(14,47,58,.16);}
+.demo-kpi::after{content:"";position:absolute;right:-26px;top:-26px;width:82px;height:82px;border-radius:50%;background:var(--kpi-tint,#E7F4F0);}
+.demo-kpi .k-label{font-size:12px;color:var(--d-mute);position:relative;z-index:1;display:flex;align-items:center;gap:6px;}
+.demo-kpi .k-value{font-size:30px;font-weight:800;color:var(--d-dark);line-height:1.25;position:relative;z-index:1;font-variant-numeric:tabular-nums;}
+.demo-kpi .k-value small{font-size:13px;font-weight:600;color:var(--d-mute);margin-left:3px;}
+.demo-kpi .k-foot{font-size:11.5px;color:var(--d-mute);position:relative;z-index:1;}
+.demo-kpi.k1{--kpi-tint:#E3F2F0;} .demo-kpi.k2{--kpi-tint:#E6F0FA;} .demo-kpi.k3{--kpi-tint:#FDF0E6;} .demo-kpi.k4{--kpi-tint:#FBF3DC;}
+
+/* ---------- 快速演示 ---------- */
+.demo-demos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+.demo-demo{
+  border:1px solid var(--d-line);border-radius:16px;padding:16px 17px;background:linear-gradient(160deg,#FFFFFF,#F7FBFC);
+  display:flex;flex-direction:column;gap:12px;
+}
+.demo-demo-head{display:flex;align-items:center;gap:11px;}
+.demo-demo-badge{
+  width:40px;height:40px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:15px;color:#fff;background:linear-gradient(135deg,#0F6E8C,#3FA796);box-shadow:0 8px 18px rgba(15,110,140,.3);
+}
+.demo-demo-badge.alt{background:linear-gradient(135deg,#F27A4E,#E0A82E);box-shadow:0 8px 18px rgba(242,122,78,.28);}
+.demo-demo-head h3{margin:0;font-size:15px;color:var(--d-dark);}
+.demo-demo-head p{margin:2px 0 0;font-size:12px;color:var(--d-mute);}
+.demo-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;}
+.demo-steps li{display:flex;gap:9px;font-size:12.8px;color:#37505A;align-items:flex-start;}
+.demo-steps .n{
+  flex:none;width:20px;height:20px;border-radius:50%;background:#E4F0F2;color:var(--d-teal);font-size:11.5px;
+  font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;
+}
+.demo-btn-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:auto;}
+.demo-btn{
+  border:0;border-radius:11px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;
+  background:linear-gradient(135deg,#0F6E8C,#3FA796);color:#fff;box-shadow:0 10px 22px rgba(15,110,140,.26);
+  transition:transform .18s,box-shadow .18s,filter .18s;
+}
+.demo-btn:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(15,110,140,.34);}
+.demo-btn:active{transform:translateY(0);}
+.demo-btn.alt{background:linear-gradient(135deg,#F27A4E,#E0A82E);box-shadow:0 10px 22px rgba(242,122,78,.26);}
+.demo-btn.ghost{background:#fff;color:var(--d-teal);border:1px solid #BCD6DC;box-shadow:none;}
+.demo-btn.ghost:hover{border-color:var(--d-teal);background:#F2FAFB;transform:translateY(-1px);}
+.demo-btn:disabled{opacity:.55;cursor:not-allowed;transform:none;}
+
+/* ---------- Tab ---------- */
+.demo-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--d-line);padding:0 6px;background:#F7FCFD;}
+.demo-tab{
+  border:0;background:transparent;font-family:inherit;font-size:13.5px;color:var(--d-mute);cursor:pointer;
+  padding:12px 16px;border-bottom:2px solid transparent;transition:color .18s,border-color .18s;
+}
+.demo-tab:hover{color:var(--d-teal);}
+.demo-tab.on{color:var(--d-dark);font-weight:700;border-bottom-color:var(--d-mint);}
+.demo-panel{padding:18px 20px;}
+.demo-panel[hidden]{display:none;}
+
+/* ---------- 表格 ---------- */
+.demo-table{width:100%;border-collapse:collapse;font-size:12.8px;}
+.demo-table th{
+  text-align:left;padding:10px 12px;color:#fff;font-weight:600;letter-spacing:.3px;
+  background:linear-gradient(120deg,#12414E,#0F6E8C);white-space:nowrap;
+}
+.demo-table th:first-child{border-radius:9px 0 0 9px;} .demo-table th:last-child{border-radius:0 9px 9px 0;}
+.demo-table td{padding:10px 12px;border-bottom:1px solid #EDF3F5;color:#33474F;vertical-align:top;}
+.demo-table tbody tr:nth-child(even){background:#FAFDFE;}
+.demo-table tbody tr:hover{background:#F0F8F9;}
+.demo-table code{background:#EEF5F6;border-radius:5px;padding:1px 6px;font-size:12px;color:#0F6E8C;}
+.demo-scroll{overflow:auto;border-radius:12px;border:1px solid var(--d-line);}
+.demo-tag{
+  display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;
+  background:#E7F4F0;color:#1F6B5C;white-space:nowrap;
+}
+.demo-tag.pass{background:#E7F4F0;color:#1F6B5C;}
+.demo-tag.warn{background:#FDF1E6;color:#A6531F;}
+.demo-tag.info{background:#E6F0FA;color:#1D5A8C;}
+.demo-tag.bad{background:#FBE9E7;color:#9C2C20;}
+
+/* ---------- 题目速览 ---------- */
+.demo-qcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;}
+.demo-qcard{border:1px solid var(--d-line);border-radius:14px;padding:13px 14px;background:#FCFEFE;transition:transform .2s,box-shadow .2s;}
+.demo-qcard:hover{transform:translateY(-3px);box-shadow:0 16px 32px rgba(14,47,58,.12);}
+.demo-qcard .qid{font-size:11.5px;color:var(--d-mute);display:flex;justify-content:space-between;align-items:center;}
+.demo-qcard h4{margin:6px 0 8px;font-size:13.8px;color:var(--d-dark);line-height:1.5;}
+.demo-qcard .qopts{font-size:11.8px;color:var(--d-mute);line-height:1.7;}
+.demo-qcard .qfoot{margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;}
+
+/* ---------- 提示条 ---------- */
+.demo-notice{
+  display:none;align-items:flex-start;gap:11px;border-radius:14px;padding:12px 15px;font-size:13px;
+  border:1px solid #BFE3D8;background:linear-gradient(120deg,#EEF9F4,#F7FCFA);color:#1F6B5C;
+}
+.demo-notice.show{display:flex;animation:demoPop .3s ease-out;}
+.demo-notice.warn{border-color:#F3D3B8;background:linear-gradient(120deg,#FDF3EA,#FEF9F4);color:#9A4E1B;}
+.demo-notice b{font-weight:700;}
+@keyframes demoPop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
+/* ---------- 页脚 ---------- */
+.demo-foot{
+  margin-top:20px;border-radius:16px;padding:16px 20px;background:#fff;border:1px solid var(--d-line);
+  font-size:12.5px;color:var(--d-mute);display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;
+}
+.demo-foot b{color:var(--d-dark);display:block;margin-bottom:4px;font-size:13px;}
+
+/* =====================================================================
+   组件美化覆盖层：作用在被复用的 v1.0 弹窗与表格上
+   ===================================================================== */
+#cfDock{display:none !important;}
+.cf-modal{background:rgba(9,28,36,.52);backdrop-filter:blur(6px);}
+.cf-modal-card{
+  border-radius:20px;width:min(1000px,100%);max-height:90vh;border:1px solid rgba(255,255,255,.2);
+  box-shadow:var(--d-shadow-lg);animation:demoPop .24s ease-out;
+}
+.cf-modal-head{padding:15px 24px;background:linear-gradient(120deg,#0C2A34,#0F6E8C 70%,#12798F);}
+.cf-modal-title{font-size:16.5px;letter-spacing:.3px;}
+.cf-modal-close{width:32px;height:32px;font-size:20px;transition:background .18s,transform .18s;}
+.cf-modal-close:hover{background:rgba(255,255,255,.3);transform:rotate(90deg);}
+.cf-modal-body{padding:18px 24px;line-height:1.75;}
+.cf-modal-foot{padding:14px 24px;border-top:1px solid #E7EFF1;background:#FAFDFE;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;}
+.cf-btn{
+  border-radius:10px;padding:9px 17px;font-size:13px;font-weight:600;border:0;
+  background:linear-gradient(135deg,#0F6E8C,#3FA796);color:#fff;box-shadow:0 8px 18px rgba(15,110,140,.22);
+  transition:transform .16s,box-shadow .16s,filter .16s;
+}
+.cf-btn:hover{transform:translateY(-1px);box-shadow:0 12px 24px rgba(15,110,140,.3);filter:brightness(1.04);}
+.cf-btn.ghost{background:#fff;color:var(--d-teal);border:1px solid #BCD6DC;box-shadow:none;}
+.cf-btn.ghost:hover{background:#F2FAFB;border-color:var(--d-teal);}
+.cf-btn.danger{background:#fff;color:var(--d-bad);border:1px solid #EBC4BF;box-shadow:none;}
+.cf-btn.danger:hover{background:#FDF2F0;}
+.cf-preview{border:1px solid #D8E8EB;border-radius:14px;padding:14px;background:#FAFDFE;}
+.cf-preview-head{
+  font-size:12.5px;color:#33505A;background:linear-gradient(120deg,#EAF6F4,#F4FAFB);border:1px solid #D6EAE6;
+  border-radius:10px;padding:9px 12px;margin-bottom:8px;font-weight:600;
+}
+.cf-table-scroll{border-radius:12px;border:1px solid #DCE8EB;max-height:52vh;}
+.cf-table{width:100%;border-collapse:collapse;font-size:12.8px;}
+.cf-table th{
+  background:linear-gradient(120deg,#12414E,#0F6E8C);color:#fff;font-weight:600;padding:10px 12px;
+  position:sticky;top:0;z-index:1;text-align:left;white-space:nowrap;
+}
+.cf-table td{padding:9px 12px;border-bottom:1px solid #EDF3F5;color:#33474F;vertical-align:top;}
+.cf-table tbody tr:nth-child(even) td{background:#FAFDFE;}
+.cf-table tbody tr:hover td{background:#F0F8F9;}
+.cf-json-preview{background:#0C2A34;color:#CFE9EC;border-radius:12px;font-size:12px;line-height:1.7;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);}
+.cf-live-head{background:linear-gradient(120deg,#EAF6F4,#F6FBFC);border-color:#D6EAE6;border-radius:12px;padding:10px 13px;font-size:13px;}
+.cf-h4{font-size:14.5px;border-left-width:4px;border-left-color:var(--d-mint);padding-left:10px;margin:18px 0 10px;}
+.cf-q-row{background:#FCFEFE;border-bottom:1px solid #EDF3F5;border-radius:10px;padding:11px 12px;transition:background .16s;}
+.cf-q-row:hover{background:#F4FAFB;}
+.cf-q-row b{color:var(--d-dark);font-size:13.4px;}
+.cf-stats{gap:9px;margin:14px 0 8px;}
+.cf-stat{
+  background:linear-gradient(120deg,#F2F8F9,#FFFFFF);border:1px solid #D8E6E9;border-radius:12px;padding:7px 14px;
+  font-size:12.5px;color:var(--d-mute);
+}
+.cf-stat b{color:var(--d-dark);font-size:14.5px;margin-left:4px;}
+.cf-empty{
+  background:repeating-linear-gradient(135deg,#FAFDFE,#FAFDFE 12px,#F4F9FA 12px,#F4F9FA 24px);
+  border:1px dashed #D3E3E7;border-radius:12px;color:#5F757E;padding:26px !important;font-size:13.5px;
+}
+.cf-badge{background:#E4F2EE;color:#1F6B5C;padding:3px 10px;font-size:11.8px;}
+.cf-badge.teacher{background:linear-gradient(135deg,#0F6E8C,#3FA796);color:#fff;}
+.cf-check{background:#F4F9FA;border:1px solid #DCE8EB;border-radius:10px;padding:7px 12px;margin-right:8px;}
+.cf-field>span{font-weight:600;color:#33505A;}
+.cf-field textarea,.cf-field input[type=text],.cf-field input:not([type]){
+  border-radius:10px;border-color:#CFDFE3;padding:9px 11px;
+}
+.cf-field textarea:focus,.cf-field input:focus{outline:none;border-color:var(--d-mint);box-shadow:0 0 0 3px rgba(63,167,150,.16);}
+.cf-toast{
+  bottom:32px;background:rgba(12,42,52,.95);color:#fff;padding:11px 20px;border-radius:12px;font-size:13.5px;
+  box-shadow:0 18px 40px rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(4px);
+}
+.cf-sub{font-size:13px;color:#5C7078;}
+.cf-chip{border-radius:999px;border:1px solid #DCE8EB;}
+.cf-chip.on{background:linear-gradient(135deg,#0F6E8C,#3FA796);color:#fff;border-color:transparent;}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:1180px){
+  .demo-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .demo-demos{grid-template-columns:1fr;}
+  .demo-qcards{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:880px){
+  .demo-layout{grid-template-columns:1fr;}
+  .demo-nav{position:static;}
+  .demo-hero h1{font-size:21px;}
+  .demo-qcards{grid-template-columns:1fr;}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none !important;animation:none !important;}
+}
+</style>
+</head>
+<body>
+<div class="demo-shell">
+
+  <!-- ============ Hero ============ -->
+  <header class="demo-hero">
+    <div class="demo-hero-top">
+      <div class="demo-brand">
+        <div class="demo-logo">CF</div>
+        <div>
+          <h1>ClassFlow v1.1 · 教师验收演示</h1>
+          <p class="demo-lead">
+            《信息系统分析与设计》上机作业 · 增量优化成果统一演示页。把 v1.0 的「名单导入」与「课堂互动 · 教师端」
+            合并到同一页面，复用真实交付代码 <code>classflow.js</code>，所有业务逻辑与验收截图完全一致。
+          </p>
+          <div class="demo-chips">
+            <span class="demo-chip"><i></i>本地演示模式 · 零云端写入</span>
+            <span class="demo-chip"><i></i>数据为占位符（学号 / 姓名 / 昵称）</span>
+            <span class="demo-chip warn"><i></i>教师口令不在本页出现</span>
+            <span class="demo-chip">改进项 A1 名单导入健壮性</span>
+            <span class="demo-chip">改进项 A4 答题统计增强</span>
+          </div>
+        </div>
+      </div>
+      <div class="demo-hero-actions">
+        <button type="button" class="demo-hero-btn" id="demoBtnFull">
+          ▶ 一键跑通 A1 + A4 演示
+          <small>先导入名单，再打开统计并导出 CSV</small>
+        </button>
+        <button type="button" class="demo-hero-btn" id="demoBtnReset">
+          ↺ 重置演示数据
+          <small>清空本机名单与统计缓存，回到初始态</small>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="demo-layout">
+    <!-- ============ 侧边导航 ============ -->
+    <aside class="demo-nav">
+      <div class="demo-nav-title">功能导航</div>
+      <nav id="demoNav">
+        <button type="button" class="on" data-panel="overview"><b>① 验收总览</b><span>A1 / A4 验收点与快速演示</span></button>
+        <button type="button" data-panel="roster"><b>② 名单模块</b><span>导入 · 逐行校验 · 汇总</span></button>
+        <button type="button" data-panel="live"><b>③ 互动统计</b><span>教师端 · 占比 · 正确率</span></button>
+        <button type="button" data-panel="evidence"><b>④ 证据与缺陷</b><span>15 张截图 · 4 条缺陷登记</span></button>
+      </nav>
+      <div class="demo-nav-foot">
+        <b>数据边界</b><br>
+        本页 <code>ClassFlowCloud</code> 为本地 mock：<b>不发起任何网络请求</b>，对线上
+        <code>cf_danmaku / cf_questions / cf_answers</code> 的写调用为 0。
+      </div>
+    </aside>
+
+    <!-- ============ 主内容 ============ -->
+    <main class="demo-main">
+
+      <!-- KPI -->
+      <section class="demo-kpis">
+        <div class="demo-kpi k1">
+          <div class="k-label">当前名单人数</div>
+          <div class="k-value" id="kpiRoster">0<small>人</small></div>
+          <div class="k-foot" id="kpiRosterFoot">尚未导入，演示 A1 后自动更新</div>
+        </div>
+        <div class="demo-kpi k2">
+          <div class="k-label">已发布随堂题</div>
+          <div class="k-value" id="kpiQuestions">3<small>题</small></div>
+          <div class="k-foot">含 1 道 5 选项题 · 1 道已撤回题</div>
+        </div>
+        <div class="demo-kpi k3">
+          <div class="k-label">当前作答总数</div>
+          <div class="k-value" id="kpiAnswers">8<small>份</small></div>
+          <div class="k-foot" id="kpiAnswersFoot">#12 五份 · #13 三份 · #99 零份</div>
+        </div>
+        <div class="demo-kpi k4">
+          <div class="k-label">本次会话 CSV 导出</div>
+          <div class="k-value" id="kpiExport">0<small>次</small></div>
+          <div class="k-foot">导出文件 7 列 · 不含个人标识</div>
+        </div>
+      </section>
+
+      <!-- 快速演示 -->
+      <section class="demo-card">
+        <div class="demo-card-head">
+          <h2>快速演示（按老师验收路径设计）</h2>
+          <span class="demo-hint">点击按钮会自动填入示例数据并打开对应面板，操作与 A1 / A4 截图指南完全一致</span>
+        </div>
+        <div class="demo-card-body">
+          <div class="demo-demos">
+            <article class="demo-demo">
+              <div class="demo-demo-head">
+                <div class="demo-demo-badge">A1</div>
+                <div>
+                  <h3>名单导入健壮性</h3>
+                  <p>重复学号高亮 · 非法学号行号提示 · 专业缺省补齐 · 导入汇总</p>
+                </div>
+              </div>
+              <ol class="demo-steps">
+                <li><span class="n">1</span><span>点击「开始 A1 演示」，自动填入 9 行占位符名单并解析</span></li>
+                <li><span class="n">2</span><span>预览表出现四种底色：通过 / 专业缺省 / 重复学号 / 学号格式非法</span></li>
+                <li><span class="n">3</span><span>点「确认导入」，弹窗给出「成功 5 行 / 跳过 4 行」并生成 JSON</span></li>
+              </ol>
+              <div class="demo-btn-row">
+                <button type="button" class="demo-btn" id="demoBtnRoster">▶ 开始 A1 演示</button>
+                <button type="button" class="demo-btn ghost" id="demoBtnRosterView">查看全班名单</button>
+              </div>
+            </article>
+
+            <article class="demo-demo">
+              <div class="demo-demo-head">
+                <div class="demo-demo-badge alt">A4</div>
+                <div>
+                  <h3>答题统计增强</h3>
+                  <p>各选项人数与占比 · 正确率 · 导出 CSV · 无作答空状态</p>
+                </div>
+              </div>
+              <ol class="demo-steps">
+                <li><span class="n">1</span><span>点击「开始 A4 演示」，直接进入教师端并打开 #12 的统计面板</span></li>
+                <li><span class="n">2</span><span>核对 4 行占比合计 100.0%、正确率 40.0%（2 ÷ 5）</span></li>
+                <li><span class="n">3</span><span>点「导出统计 CSV」，浏览器真实下载 7 列 CSV（UTF-8 BOM）</span></li>
+              </ol>
+              <div class="demo-btn-row">
+                <button type="button" class="demo-btn alt" id="demoBtnLive">▶ 开始 A4 演示</button>
+                <button type="button" class="demo-btn ghost" id="demoBtnLivePanel">打开教师端面板</button>
+              </div>
+            </article>
+          </div>
+          <div class="demo-notice" id="demoNotice" style="margin-top:14px;">
+            <span>✔</span><span id="demoNoticeText"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 面板 -->
+      <section class="demo-card">
+        <div class="demo-tabs" id="demoTabs">
+          <button type="button" class="demo-tab on" data-panel="overview">验收对照表</button>
+          <button type="button" class="demo-tab" data-panel="roster">名单元数据</button>
+          <button type="button" class="demo-tab" data-panel="live">互动元数据</button>
+          <button type="button" class="demo-tab" data-panel="evidence">证据与缺陷</button>
+        </div>
+
+        <!-- 验收对照表 -->
+        <div class="demo-panel" id="panel-overview">
+          <div class="demo-scroll">
+            <table class="demo-table">
+              <thead>
+                <tr><th>验收点</th><th>改进项</th><th>对应需求</th><th>演示入口</th><th>证据截图</th><th>状态</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>重复学号在预览中高亮并给出行号</td><td>A1</td><td>FR-01 / FR-10</td><td>A1 演示 · 预览表红色行</td><td><code>A1-截图2</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>学号非 8–12 位纯数字给出「第 N 行」提示</td><td>A1</td><td>FR-02</td><td>A1 演示 · 预览表橙色行</td><td><code>A1-截图3</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>专业为空自动填「未填写」并在预览标注</td><td>A1</td><td>FR-03</td><td>A1 演示 · 预览表蓝色行</td><td><code>A1-截图4</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>导入完成显示「成功 N 行 / 跳过 M 行」</td><td>A1</td><td>FR-04</td><td>A1 演示 · 完成弹窗</td><td><code>A1-截图5</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>强制导入逃生开关（历史特殊学号）</td><td>A1</td><td>FR-02 / UC-19</td><td>A1 演示 · 勾选「强制导入」</td><td><code>A1-截图6</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>各选项人数与占比，合计恒为 100.0%</td><td>A4</td><td>FR-05</td><td>A4 演示 · 统计表格</td><td><code>A4-截图2</code> / <code>A4-截图3</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>正确率显示与口径回显（标准答案 + 公式）</td><td>A4</td><td>FR-06 / FR-11</td><td>A4 演示 · 顶部口径行 + 底部胶囊</td><td><code>A4-截图4</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>导出 CSV（7 列、BOM、零个人标识）</td><td>A4</td><td>FR-07 / NFR-10</td><td>A4 演示 · 「导出统计 CSV」</td><td><code>A4-截图5</code> / <code>A4-截图6</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>无作答显示空状态而非报错</td><td>A4</td><td>FR-08</td><td>A4 演示 · 打开 #99</td><td><code>A4-截图7</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>重复作答提示，且不进入 CSV</td><td>A4</td><td>FR-13</td><td>A4 演示 · 统计面板底部</td><td><code>A4-截图8</code></td><td><span class="demo-tag pass">已实测</span></td></tr>
+                <tr><td>v1.0 五类功能回归不受影响</td><td>回归</td><td>FR-09</td><td>侧栏「名单 / 互动 / 弹幕 / 练习 / 上传」</td><td>§4 REG-01…07</td><td><span class="demo-tag pass">7/7 通过</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 名单元数据 -->
+        <div class="demo-panel" id="panel-roster" hidden>
+          <p class="demo-sub" style="margin:0 0 12px;font-size:13px;color:#5C7078;">
+            A1 演示所用的 9 行占位符数据（学号、姓名均为虚构占位符）。解析后逐行给出校验结论，<b>校验判定与最终入库共用同一套规则</b>，不会出现「预览说通过、入库被跳过」的分歧。
+          </p>
+          <div class="demo-scroll">
+            <table class="demo-table">
+              <thead><tr><th>数据行</th><th>学号</th><th>姓名</th><th>专业</th><th>校验结论</th><th>处理结果</th></tr></thead>
+              <tbody>
+                <tr><td>#1</td><td><code>2503408001</code></td><td>张三</td><td>信息资源管理</td><td>通过</td><td><span class="demo-tag pass">导入</span></td></tr>
+                <tr><td>#2</td><td><code>2503408002</code></td><td>李四</td><td>（空）</td><td>专业缺省 → 填「未填写」</td><td><span class="demo-tag pass">导入</span></td></tr>
+                <tr><td>#3</td><td><code>2503408001</code></td><td>王五</td><td>档案学</td><td>第 3 行学号重复</td><td><span class="demo-tag warn">跳过</span></td></tr>
+                <tr><td>#4</td><td><code>123</code></td><td>赵六</td><td>图书馆学</td><td>第 4 行学号格式错误</td><td><span class="demo-tag warn">跳过</span></td></tr>
+                <tr><td>#5</td><td><code>2503408003</code></td><td>钱七</td><td>信息资源管理</td><td>通过</td><td><span class="demo-tag pass">导入</span></td></tr>
+                <tr><td>#6</td><td>（空）</td><td>（空）</td><td>（空）</td><td>空行</td><td><span class="demo-tag warn">跳过</span></td></tr>
+                <tr><td>#7</td><td><code>2503408004-</code></td><td>孙八</td><td>（空）</td><td>专业缺省；学号去连字符后合法</td><td><span class="demo-tag pass">导入</span></td></tr>
+                <tr><td>#8</td><td><code>2503408002</code></td><td>周九</td><td>档案学</td><td>第 8 行学号重复</td><td><span class="demo-tag warn">跳过</span></td></tr>
+                <tr><td>#9</td><td><code>2503408005</code></td><td>吴十</td><td>图书馆学</td><td>通过</td><td><span class="demo-tag pass">导入</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="demo-notice show" style="margin-top:14px;">
+            <span>①</span><span>行号口径统一为「<b>数据行 #N（不含表头）</b>」，与 D2 / D4 定义一致；物理行号 = 数据行 #N + 表头偏移。</span>
+          </div>
+        </div>
+
+        <!-- 互动元数据 -->
+        <div class="demo-panel" id="panel-live" hidden>
+          <div class="demo-qcards" id="demoQCards"></div>
+          <div class="demo-scroll" style="margin-top:14px;">
+            <table class="demo-table">
+              <thead><tr><th>题目</th><th>选项数</th><th>标准答案</th><th>作答份数</th><th>预期正确率</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td>#12 需求分析阶段的核心产出是什么？</td><td>4</td><td>A</td><td>5</td><td>40.0%</td><td>含 1 组重复作答（同一昵称 2 次）</td></tr>
+                <tr><td>#13 五选项随堂题</td><td>5</td><td>E</td><td>3</td><td>66.7%</td><td>验证 ≥5 选项不再出现 undefined</td></tr>
+                <tr><td>#99 无人作答且已撤回</td><td>4</td><td>B</td><td>0</td><td>—</td><td>验证空状态与「题目已撤回」标注</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 证据与缺陷 -->
+        <div class="demo-panel" id="panel-evidence" hidden>
+          <h3 style="margin:0 0 10px;font-size:14px;color:#0E2F3A;">证据截图索引（15 张，位于 <code>05-实施成果/证据/</code> 与 <code>06测试截图/</code>）</h3>
+          <div class="demo-scroll">
+            <table class="demo-table">
+              <thead><tr><th>#</th><th>文件名</th><th>对应验收点</th></tr></thead>
+              <tbody id="demoEvidence"></tbody>
+            </table>
+          </div>
+          <h3 style="margin:20px 0 10px;font-size:14px;color:#0E2F3A;">缺陷登记（4 条，来自 06-测试报告）</h3>
+          <div class="demo-scroll">
+            <table class="demo-table">
+              <thead><tr><th>编号</th><th>级别</th><th>摘要</th><th>状态</th></tr></thead>
+              <tbody>
+                <tr><td>BUG-01</td><td><span class="demo-tag bad">高</span></td><td>导出 CSV 有「已导出」提示但浏览器未落盘（夹具覆写 <code>URL.createObjectURL</code>）</td><td><span class="demo-tag pass">已修复并复测</span></td></tr>
+                <tr><td>BUG-02</td><td><span class="demo-tag warn">中</span></td><td>教师端题目列表与学生端选项按钮在 ≥5 选项时显示 <code>undefined</code></td><td><span class="demo-tag warn">未修复（不在本期范围）</span></td></tr>
+                <tr><td>BUG-03</td><td><span class="demo-tag warn">中</span></td><td>带连字符 / 空格的学号以原始形态落库，重复判定失效</td><td><span class="demo-tag pass">已修复</span></td></tr>
+                <tr><td>BUG-04</td><td><span class="demo-tag warn">中</span></td><td>非法考勤状态被静默归为「正常」，与 D2 TC-05 预期不一致</td><td><span class="demo-tag info">待确认</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 页脚 -->
+      <footer class="demo-foot">
+        <div>
+          <b>代码基线</b>
+          <code>05-实施成果/classflow.js</code>（A1+A4 增量版）· <code>classflow-cloud.js</code>（仅 <code>fetchQuestions()</code> 只读扩列）
+        </div>
+        <div>
+          <b>页面构成</b>
+          名单导入 + 课堂互动教师端整合为<b>单页</b>；业务逻辑全部调用真实交付代码，页面只负责编排与视觉呈现
+        </div>        <div>
+          <b>数据边界</b>
+          本地 mock 云端层；拦截名单读取请求；对线上三表的写调用 = 0；全部为占位符数据
+        </div>
+        <div>
+          <b>打开方式</b>
+          双击本文件即可演示（需与 <code>classflow.js</code>、<code>style.css</code> 保持同目录）；若浏览器限制本地文件存储，可用
+          <code>python -m http.server 8765</code> 后访问 <code>/教师验收演示.html</code>
+        </div>
+        <div>
+          <b>配套材料</b>
+          01–04 需求与设计文档 · 05 实施成果与截图指南 · 06 测试报告（18 用例 / 4 缺陷 / 7 回归）
+        </div>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<!-- 真实交付代码：名单导入与答题统计的业务逻辑全部来自该文件 -->
+<script src="classflow.js"></script>
+<script>
+/* =====================================================================
+   1) 本地 mock 云端层：零网络、零云端写入，复刻真实 8 个云端方法签名
+   ===================================================================== */
+(function(){
+  var QA = [
+    {id:12, room:"ISAD", stem:"需求分析阶段的核心产出是什么？",
+     options:JSON.stringify(["需求规格说明书","项目计划","测试报告","用户手册"]), answer_index:0, published:true},
+    {id:13, room:"ISAD", stem:"五选项随堂题",
+     options:JSON.stringify(["A项","B项","C项","D项","E项"]), answer_index:4, published:true},
+    {id:99, room:"ISAD", stem:"无人作答且已撤回",
+     options:JSON.stringify(["甲","乙","丙","丁"]), answer_index:1, published:false}
+  ];
+  var ANSWERS = {
+    12: [
+      {id:1,question_id:12,display_name:"同学A",choice:0},
+      {id:2,question_id:12,display_name:"同学B",choice:0},
+      {id:3,question_id:12,display_name:"同学C",choice:1},
+      {id:4,question_id:12,display_name:"同学D",choice:2},
+      {id:5,question_id:12,display_name:"同学A",choice:3}
+    ],
+    13: [
+      {id:6,question_id:13,display_name:"同学A",choice:4},
+      {id:7,question_id:13,display_name:"同学B",choice:2},
+      {id:8,question_id:13,display_name:"同学C",choice:4}
+    ],
+    99: []
+  };
+  var DM = [];
+  var identity = {role:"teacher", room:"ISAD", nickname:"教师A"};
+  var seq = {q:100, a:100, d:1};
+
+  window.ClassFlowCloud = {
+    config: {defaultRoom:"ISAD", pollMs:2000},
+    getIdentity: function(){ return identity; },
+    setIdentity: function(role, room, nickname){ identity = {role:role, room:room, nickname:nickname}; },
+    clearIdentity: function(){ identity = null; },
+    ready: function(){ return Promise.resolve(true); },
+    /* 演示用 mock：不校验口令，也不保存任何口令值（避免凭据出现在页面中） */
+    checkTeacherCode: function(){ return true; },
+    poll: function(fn){
+      var timer = setInterval(function(){ try{ fn(); }catch(e){} }, 2000);
+      return function(){ clearInterval(timer); };
+    },
+    fetchDanmaku: function(sinceId){ return Promise.resolve(DM.filter(function(d){ return d.id > (sinceId||0); })); },
+    sendDanmaku: function(payload){
+      var row = {id:seq.d++, room:identity.room, nickname:identity.nickname,
+                 content:(payload && payload.content) || "", visible:true, created_at:new Date().toISOString()};
+      DM.push(row);
+      return Promise.resolve(row);
+    },
+    hideDanmaku: function(id){ var d = DM.filter(function(x){ return x.id === id; })[0]; if(d) d.visible = false; return Promise.resolve({id:id, visible:false}); },
+    fetchQuestions: function(sinceId, includeAnswer){
+      return Promise.resolve(QA.filter(function(q){ return q.id > (sinceId||0); }).map(function(q){
+        var o = {id:q.id, room:q.room, stem:q.stem, options:q.options, published:q.published};
+        if(includeAnswer === true) o.answer_index = q.answer_index;
+        return o;
+      }));
+    },
+    publishQuestion: function(payload){
+      var row = {id:seq.q++, room:identity.room, stem:payload.stem,
+                 options:JSON.stringify(payload.options), answer_index:payload.answer_index,
+                 published:true, created_at:new Date().toISOString()};
+      QA.push(row);
+      return Promise.resolve(row);
+    },
+    withdrawQuestion: function(id){ var q = QA.filter(function(x){ return x.id === id; })[0]; if(q) q.published = false; return Promise.resolve({id:id, published:false}); },
+    fetchAnswers: function(qid){ return Promise.resolve((ANSWERS[qid] || []).slice()); },
+    submitAnswer: function(qid, choice){
+      var row = {id:seq.a++, question_id:Number(qid), display_name:identity.nickname, choice:Number(choice)};
+      (ANSWERS[qid] = ANSWERS[qid] || []).push(row);
+      return Promise.resolve(row);
+    }
+  };
+
+  /* 拦截名单读取请求：演示页不需要任何真实网络往返 */
+  var nativeFetch = window.fetch;
+  window.fetch = function(input){
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    if(url.indexOf("%E9%80%89%E8%AF%BE%E5%90%8D%E5%8D%95") > -1 || url.indexOf("选课名单") > -1){
+      return Promise.reject(new Error("演示模式：已拦截名单网络读取"));
+    }
+    return nativeFetch.apply(this, arguments);
+  };
+})();
+
+/* =====================================================================
+   2) 演示页编排：调用真实 classflow.js 暴露的交互路径
+   ===================================================================== */
+(function(){
+  var ROSTER_CSV = [
+    "序号,学号,姓名,专业",
+    "1,2503408001,张三,信息资源管理",
+    "2,2503408002,李四,",
+    "3,2503408001,王五,档案学",
+    "4,123,赵六,图书馆学",
+    "5,2503408003,钱七,信息资源管理",
+    "6,,,",
+    "7,2503408004- ,孙八,",
+    "8,2503408002,周九,档案学",
+    "9,2503408005,吴十,图书馆学"
+  ].join("\n");
+
+  var EVIDENCE = [
+    ["A1-截图1-预览四项校验.png","A1 · 预览表四项校验（通过/专业缺省/重复/非法）"],
+    ["A1-截图2-重复学号高亮.png","A1 · 重复学号高亮与行号"],
+    ["A1-截图3-非法学号行号提示.png","A1 · 非法学号「第 4 行」提示"],
+    ["A1-截图4-专业缺省标注.png","A1 · 专业缺省标注「未填写」"],
+    ["A1-截图5-导入汇总与JSON.png","A1 · 导入汇总「成功 5 / 跳过 4」与 JSON"],
+    ["A1-截图6-强制导入开关.png","A1 · 强制导入开关（成功 8 / 跳过 1）"],
+    ["A4-截图1-教师端已发布题目列表.png","A4 · 教师端已发布题目列表"],
+    ["A4-截图2-四选项人数与占比.png","A4 · 四选项人数与占比 + 正确率 + 重复作答提示"],
+    ["A4-截图3-五选项动态桶数.png","A4 · 五选项动态桶数（66.7%）"],
+    ["A4-截图4-正确率与口径回显.png","A4 · 正确率 40.0% 与口径回显"],
+    ["A4-截图5-导出CSV提示.png","A4 · 导出提示「已导出 统计-题目12.csv」"],
+    ["A4-截图6-CSV七列与无个人标识.png","A4 · CSV 七列结构、零个人标识"],
+    ["A4-截图7-无作答空状态.png","A4 · 无作答空状态与「题目已撤回」"],
+    ["A4-截图8-重复作答教学提示.png","A4 · 重复作答教学提示（仅教学参考）"],
+    ["A4-截图9-自动化验证输出.png","A4 · 自动化验证取证位（以终端输出摘要为准）"]
+  ];
+
+  function q(sel, root){ return (root || document).querySelector(sel); }
+  function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function dockClick(name){
+    var b = q('#cfDock [data-cf="' + name + '"]');
+    if(b) b.click();
+    return !!b;
+  }
+  function notice(text, warn){
+    var box = q("#demoNotice");
+    q("#demoNoticeText").textContent = text;
+    box.classList.toggle("warn", !!warn);
+    box.classList.add("show");
+  }
+  function modalTitle(){
+    var t = q(".cf-modal-title");
+    return t ? t.textContent.trim() : "";
+  }
+
+  /* ---- 导航 / Tab ---- */
+  function showPanel(name){
+    ["overview","roster","live","evidence"].forEach(function(p){
+      var el = document.getElementById("panel-" + p);
+      if(el) el.hidden = (p !== name);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#demoNav button"), function(b){
+      b.classList.toggle("on", b.getAttribute("data-panel") === name);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#demoTabs .demo-tab"), function(b){
+      b.classList.toggle("on", b.getAttribute("data-panel") === name);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#demoNav button, #demoTabs .demo-tab"), function(b){
+    b.addEventListener("click", function(){ showPanel(b.getAttribute("data-panel")); });
+  });
+
+  /* ---- 渲染题目速览卡 ---- */
+  function renderQCards(){
+    var QA = [
+      {id:12, stem:"需求分析阶段的核心产出是什么？", opts:["需求规格说明书","项目计划","测试报告","用户手册"], key:"A", n:5, rate:"40.0%", tag:"4 选项 · 含重复作答"},
+      {id:13, stem:"五选项随堂题", opts:["A项","B项","C项","D项","E项"], key:"E", n:3, rate:"66.7%", tag:"5 选项 · 动态桶数"},
+      {id:99, stem:"无人作答且已撤回", opts:["甲","乙","丙","丁"], key:"B", n:0, rate:"—", tag:"0 作答 · 空状态"}
+    ];
+    var box = q("#demoQCards");
+    if(!box) return;
+    box.innerHTML = QA.map(function(x){
+      var letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      var opts = x.opts.map(function(o, i){ return letters[i] + ". " + o; }).join(" · ");
+      return '<div class="demo-qcard">' +
+        '<div class="qid"><span>#' + x.id + '</span><span class="demo-tag info">' + x.tag + '</span></div>' +
+        '<h4>' + x.stem + '</h4>' +
+        '<div class="qopts">' + opts + '</div>' +
+        '<div class="qfoot"><span class="demo-tag pass">标准答案 ' + x.key + '</span>' +
+        '<span class="demo-tag">作答 ' + x.n + ' 份</span>' +
+        '<span class="demo-tag warn">正确率 ' + x.rate + '</span></div>' +
+        '</div>';
+    }).join("");
+  }
+
+  /* ---- 渲染证据索引 ---- */
+  function renderEvidence(){
+    var box = q("#demoEvidence");
+    if(!box) return;
+    box.innerHTML = EVIDENCE.map(function(e, i){
+      return '<tr><td>' + (i + 1) + '</td><td><code>' + e[0] + '</code></td><td>' + e[1] + '</td></tr>';
+    }).join("");
+  }
+
+  /* ---- KPI 刷新 ---- */
+  var exportCount = 0;
+  function refreshKpis(){
+    var roster = (window.ClassFlow && window.ClassFlow.getRoster) ? window.ClassFlow.getRoster() : null;
+    var n = roster && roster.学生 ? roster.学生.length : 0;
+    var kr = q("#kpiRoster");
+    if(kr) kr.innerHTML = n + '<small>人</small>';
+    var kf = q("#kpiRosterFoot");
+    if(kf) kf.textContent = n ? ("名单已导入 · 更新时间 " + (roster.更新时间 || "—")) : "尚未导入，演示 A1 后自动更新";
+    var ke = q("#kpiExport");
+    if(ke) ke.innerHTML = exportCount + '<small>次</small>';
+  }
+  document.addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest('[data-cf-modal="exportStats"]') : null;
+    if(b){
+      exportCount++;
+      refreshKpis();
+      notice("CSV 导出已触发：浏览器将下载「统计-题目12.csv」（UTF-8 BOM、7 列、不含学号 / 姓名 / 昵称）。");
+    }
+  }, true);
+
+  /* ---- A1 演示：真实打开导入弹窗 → 填示例 → 解析 ---- */
+  function demoRoster(){
+    if(!dockClick("roster")){ notice("未找到功能入口，请检查 classflow.js 是否正常加载。", true); return; }
+    (async function(){
+      await wait(160);
+      /* 若本机已有名单，先经「全班名单」弹窗切换到「重新导入」 */
+      var ta = document.getElementById("cfInput");
+      if(!ta){
+        var imp = q('[data-cf-modal="import"]');
+        if(imp){ imp.click(); await wait(200); ta = document.getElementById("cfInput"); }
+      }
+      if(!ta){ notice("未能打开导入面板，请先点击「查看全班名单」再试。", true); return; }
+      ta.value = ROSTER_CSV;
+      var parse = document.getElementById("cfParse");
+      if(parse) parse.click();
+      await wait(260);
+      notice("A1 预览已生成：识别到 9 行，成功 5 行 / 跳过 4 行（重复学号 2 · 学号格式非法 1 · 空行 1），专业缺省 2 行已填「未填写」。请点「确认导入」完成导入。");
+    })();
+  }
+  function demoRosterView(){ dockClick("roster"); }
+
+  /* ---- A4 演示：真实进入教师端 → 打开 #12 统计 ---- */
+  function demoLive(){
+    if(!dockClick("live")){ notice("未找到互动入口，请检查 classflow.js 是否正常加载。", true); return; }
+    (async function(){
+      await wait(320);
+      var s = q('[data-stats="12"]');
+      if(s){
+        s.click();
+        await wait(280);
+        notice("A4 统计面板已打开：#12 共 5 份作答，A 2 人 40.0%（正确），B/C/D 各 1 人 20.0%，正确率 40.0%。点「导出统计 CSV」可真实下载。");
+      } else {
+        notice("教师端面板已打开，点「答题统计」查看统计；题号 #12 / #13 / #99 为内置演示题目。", true);
+      }
+    })();
+  }
+  function demoLivePanel(){ dockClick("live"); }
+
+  /* ---- 一键跑通 ---- */
+  async function demoFull(){
+    showPanel("overview");
+    demoRoster();
+    await wait(900);
+    var confirm = document.getElementById("cfConfirm");
+    if(confirm){ confirm.click(); await wait(320); }
+    demoLive();
+  }
+
+  /* ---- 重置演示数据 ---- */
+  function demoReset(){
+    try{ localStorage.removeItem("isad_classflow_roster_v1"); }catch(e){}
+    try{ sessionStorage.removeItem("isad_classflow_prompted_v1"); }catch(e){}
+    location.reload();
+  }
+
+  /* ---- 绑定 ---- */
+  document.addEventListener("DOMContentLoaded", function(){
+    renderQCards();
+    renderEvidence();
+    refreshKpis();
+    setInterval(refreshKpis, 700);
+    var b1 = document.getElementById("demoBtnRoster"); if(b1) b1.addEventListener("click", demoRoster);
+    var b2 = document.getElementById("demoBtnRosterView"); if(b2) b2.addEventListener("click", demoRosterView);
+    var b3 = document.getElementById("demoBtnLive"); if(b3) b3.addEventListener("click", demoLive);
+    var b4 = document.getElementById("demoBtnLivePanel"); if(b4) b4.addEventListener("click", demoLivePanel);
+    var b5 = document.getElementById("demoBtnFull"); if(b5) b5.addEventListener("click", demoFull);
+    var b6 = document.getElementById("demoBtnReset"); if(b6) b6.addEventListener("click", demoReset);
+  });
+})();
+</script>
+</body>
+</html>
